@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Litebase" Manufacturer="Litebase" Version="$(var.ProductVersion)" UpgradeCode="67b25b0d-f994-49d7-bb50-166062e4c4d8">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Litebase is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPPRODUCTICON" Value="litebaseIcon" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+
+    <Icon Id="litebaseIcon" SourceFile="assets\litebase-icon.ico" />
+
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <UIRef Id="WixUI_ErrorProgressText" />
+    </UI>
+    <WixVariable Id="WixUIBannerBmp" Value="assets\litebase-banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="assets\litebase-dialog.bmp" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Litebase">
+          <Directory Id="DocsDir" Name="docs" />
+          <Directory Id="AssetsDir" Name="assets" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="Litebase" />
+      </Directory>
+    </Directory>
+
+    <Feature Id="MainFeature" Title="Litebase" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="StartMenuShortcutComponent" />
+      <ComponentRef Id="PathEnvComponent" />
+    </Feature>
+  </Product>
+
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="MainExeComponent" Guid="3d934167-bb28-41aa-bcdb-247fa8133bfd">
+        <File Id="LitebaseExe" Source="litebase.exe" KeyPath="yes" />
+        <File Id="ReadmeFile" Source="README.md" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DocsDir">
+      <Component Id="DocsComponent" Guid="a06a9dde-b9ee-4210-8a94-62bcf098e729">
+        <File Id="DocsReadme" Source="docs\README.md" KeyPath="yes" />
+        <File Id="DocsArchitecture" Source="docs\architecture.md" />
+        <File Id="DocsStorage" Source="docs\storage.md" />
+        <File Id="DocsIndex" Source="docs\index.md" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="AssetsDir">
+      <Component Id="AssetsComponent" Guid="d8cb93a5-78b4-45d9-ba87-297ab074c1c8">
+        <File Id="LogoFile" Source="assets\litebase-logo.png" KeyPath="yes" />
+        <File Id="LogoBgFile" Source="assets\litebase-logo-bg.png" />
+        <File Id="IconFile" Source="assets\litebase-icon.ico" />
+        <File Id="BannerFile" Source="assets\litebase-banner.bmp" />
+        <File Id="DialogFile" Source="assets\litebase-dialog.bmp" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ApplicationProgramsFolder">
+      <Component Id="StartMenuShortcutComponent" Guid="1aff468e-2a06-4387-baf5-484432bd2e7c">
+        <Shortcut Id="StartMenuShortcut" Name="Litebase CLI" Description="Litebase CLI" Target="[INSTALLDIR]litebase.exe" WorkingDirectory="INSTALLDIR" />
+        <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Litebase" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="PathEnvComponent" Guid="cb6738de-fbe8-4948-9051-155f17cd223e">
+        <Environment Id="PathEnv" Name="PATH" Value="[INSTALLDIR]" Permanent="no" System="yes" Part="last" Action="set" />
+        <RegistryValue Root="HKLM" Key="Software\Litebase" Name="path" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <ComponentGroup Id="ProductComponents">
+      <ComponentRef Id="MainExeComponent" />
+      <ComponentRef Id="DocsComponent" />
+      <ComponentRef Id="AssetsComponent" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

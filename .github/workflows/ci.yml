@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+jobs:
+  build:
+    name: Build and Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install deps (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential
+
+      - name: Install deps (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          update: true
+          install: mingw-w64-x86_64-gcc make
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          make clean
+          CC=gcc make
+
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          CC=gcc make test
+
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          make clean
+          make
+
+      - name: Test (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          make test
+
+      - name: Package (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          tar -czf dist/litebase-${{ runner.os }}-${{ github.sha }}.tar.gz litebase README.md docs assets
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path litebase.exe, README.md, docs, assets -DestinationPath dist/litebase-${{ runner.os }}-${{ github.sha }}.zip
+
+      - name: Upload package
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: litebase-${{ runner.os }}-${{ github.sha }}
+          path: dist/*

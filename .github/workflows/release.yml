@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      name: ${{ steps.tag.outputs.name }}
+    steps:
+      - name: Generate tag
+        id: tag
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const names = [
+              "Nova",
+              "Orbit",
+              "Quasar",
+              "Nebula",
+              "Pulsar",
+              "Comet",
+              "Astra",
+              "Zenith",
+              "Ion",
+              "Lumen",
+              "Vortex",
+              "Drift",
+              "Flux",
+              "Echo",
+              "Helix",
+              "Aurora"
+            ];
+            const now = new Date();
+            const start = new Date(Date.UTC(now.getUTCFullYear(), 0, 0));
+            const day = Math.floor((now - start) / 86400000);
+            const codename = names[day % names.length];
+            const y = now.getUTCFullYear();
+            const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+            const d = String(now.getUTCDate()).padStart(2, "0");
+            const shortSha = context.sha.substring(0, 7);
+            const tag = `litebase-${codename.toLowerCase()}-${y}${m}${d}-${shortSha}`;
+            core.setOutput("tag", tag);
+            core.setOutput("name", `Litebase ${codename} ${y}-${m}-${d}`);
+            const ref = `refs/tags/${tag}`;
+            try {
+              await github.rest.git.createRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref,
+                sha: context.sha
+              });
+            } catch (e) {
+              if (e.status !== 422) {
+                throw e;
+              }
+            }
+
+  build:
+    needs: tag
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install deps (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential
+
+      - name: Install deps (Windows)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          update: true
+          install: mingw-w64-x86_64-gcc make
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          make clean
+          CC=gcc make
+
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          CC=gcc make test
+
+      - name: Install WiX (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          choco install wixtoolset -y
+
+      - name: Install NSIS (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          choco install nsis -y
+
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          make clean
+          make
+
+      - name: Test (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          make test
+
+      - name: Package (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          tar -czf "dist/litebase-${{ runner.os }}-${TAG}.tar.gz" litebase README.md docs assets
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          New-Item -ItemType Directory -Force -Path packaging\windows\obj | Out-Null
+          $version = (Get-Date -Format "yyyy.MM.dd")
+          candle.exe -dProductVersion=$version -dPlatform=x64 -out packaging\windows\obj\ packaging\windows\litebase.wxs
+          light.exe -out "dist/litebase-$env:RUNNER_OS-$env:TAG.msi" packaging\windows\obj\litebase.wixobj -ext WixUIExtension -ext WixUtilExtension
+          $exeOut = "dist/litebase-$env:RUNNER_OS-$env:TAG.exe"
+          makensis.exe /DPRODUCT_VERSION=$version /DOUTPUT="$exeOut" packaging\windows\litebase.nsi
+          Compress-Archive -Path litebase.exe, README.md, docs, assets -DestinationPath "dist/litebase-$env:RUNNER_OS-$env:TAG.zip"
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: litebase-${{ runner.os }}
+          path: dist/*
+
+  release:
+    needs: [tag, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: litebase-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.tag.outputs.tag }}
+          name: ${{ needs.tag.outputs.name }}
+          files: dist/*
+          generate_release_notes: true
