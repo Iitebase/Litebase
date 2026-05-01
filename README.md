@@ -33,21 +33,6 @@
 
 For build-from-source and full usage, see docs/README.md.
 
-## MVP SQL
-
-- CREATE TABLE, INSERT, SELECT, UPDATE, DELETE
-- WHERE with =, <, >, AND, OR
-- ORDER BY (single column)
-- LIMIT + OFFSET
-- COUNT aggregate
-
-## Architecture at a glance
-
-- Parser -> Planner -> Execution engine -> Storage layer
-- Clear module boundaries and testable APIs
-
-Full details live in docs/architecture.md and docs/storage.md.
-
 ## Community
 
 - Contributing: CONTRIBUTING.md
@@ -58,10 +43,6 @@ Full details live in docs/architecture.md and docs/storage.md.
 
 Branch protection and release policy: docs/community.md
 
-## Roadmap
-
-- Index subsystem (B+ tree) and catalog metadata
-- Optional WAL-based transactions
 - More SQL expressions and operators
 
 ## License
